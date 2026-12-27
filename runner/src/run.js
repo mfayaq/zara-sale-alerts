@@ -39,10 +39,25 @@ async function getJson(url, label) {
 
 // ---------- category tree ----------
 
+// The first request of a run is also the one whose failure ends the whole run, and
+// Akamai sometimes answers it with a bare 403 ("Service Unavailable") that clears on
+// its own. Retry only this request, a few times, and then fail loudly as before.
+const TREE_ATTEMPTS = 3;
+const TREE_BACKOFF_MS = [5000, 15000];
+
 async function fetchTree() {
-  const data = await getJson(`${BASE}${MARKET}/categories?ajax=true`, 'category tree');
-  if (!Array.isArray(data.categories)) throw new Error('Unexpected Zara category tree shape');
-  return data.categories;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const data = await getJson(`${BASE}${MARKET}/categories?ajax=true`, 'category tree');
+      if (!Array.isArray(data.categories)) throw new Error('Unexpected Zara category tree shape');
+      return data.categories;
+    } catch (error) {
+      if (!(error instanceof Blocked) || attempt >= TREE_ATTEMPTS) throw error;
+      const wait = TREE_BACKOFF_MS[attempt - 1] ?? TREE_BACKOFF_MS[TREE_BACKOFF_MS.length - 1];
+      console.warn(`tree_blocked attempt=${attempt}/${TREE_ATTEMPTS} retrying_in=${wait}ms ${error.message}`);
+      await sleep(wait);
+    }
+  }
 }
 
 function nodeName(node) {

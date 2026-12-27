@@ -1,0 +1,40 @@
+{
+  "marketPath": "in/en",
+  "acceptLanguage": "en-IN,en;q=0.9",
+  "storeId": 11744,
+  "restockAlerts": true,
+  "restockWindowDays": 7,
+  "maxRestockChecks": 300,
+  "delayMs": 400,
+  "firstRunLimit": 20,
+  "defaults": {
+    "minDiscount": 60,
+    "highDiscount": 70
+  },
+  "sections": [
+    {
+      "id": "woman",
+      "label": "Woman",
+      "treeName": "WOMAN",
+      "enabled": true,
+      "firstRunLimit": 20,
+      "categories": {}
+    },
+    {
+      "id": "man",
+      "label": "Man",
+      "treeName": "MAN",
+      "enabled": true,
+      "firstRunLimit": 20,
+      "categories": {}
+    },
+    {
+      "id": "kids",
+      "label": "Kids",
+      "treeName": "KID",
+      "enabled": true,
+      "firstRunLimit": 20,
+      "categories": {}
+    }
+  ]
+}

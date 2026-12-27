@@ -13,6 +13,7 @@ An unofficial personal tool. It is not affiliated with Zara or Inditex. It reads
 - Alert state lives in `seen.json` on a separate `state` branch, so an item is sent once and only re-sent when its discount goes up.
 - Optional back-in-stock alerts are controlled by `restockAlerts`.
 - The workflow takes one optional `filter` input: comma-separated `section:category` pairs (a sale category id as `--list-categories` prints it, or `*` for a whole section). Blank runs every category, which is what the schedule always sends. A filtered run only fetches and considers the categories it names; thresholds, dedup and message format are unchanged.
+- The workflow also takes an optional `mode` input. `new` (the default) sends only items that were never alerted or whose discount went up - exactly what the schedule sends. `all` sends every item at or above the discount, ignoring what was already alerted, and lifts the first-run cap of 20 per section. Sizes are fetched for every item it sends, one request each, so an `all` run over the whole sale takes several minutes.
 - Every run writes `categories.json` next to `seen.json` on the `state` branch: the sale categories it resolved from the live tree, with their labels. That is what the Telegram control bot lists, so the panel follows a season change instead of a hand-kept list.
 
 No dependencies. Node 20 (the version the workflow pins) has everything it needs.

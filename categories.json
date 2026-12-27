@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-27T13:39:17.578Z",
+  "sections": [
+    {
+      "id": "woman",
+      "label": "Woman",
+      "categories": [
+        {
+          "key": "2850498",
+          "label": "COATS | PUFFERS"
+        },
+        {
+          "key": "2580132",
+          "label": "JACKETS"
+        },
+        {
+          "key": "2580164",
+          "label": "BLAZERS"
+        },
+        {
+          "key": "2580512",
+          "label": "KNITWEAR"
+        },
+        {
+          "key": "2581636",
+          "label": "TROUSERS"
+        },
+        {
+          "key": "2581708",
+          "label": "JEANS"
+        },
+        {
+          "key": "2580351",
+          "label": "TOPS | BODIES"
+        },
+        {
+          "key": "2580457",
+          "label": "T-SHIRTS"
+        },
+        {
+          "key": "2580407",
+          "label": "SHIRTS"
+        },
+        {
+          "key": "2580270",
+          "label": "DRESSES"
+        },
+        {
+          "key": "2581747",
+          "label": "SWEATSHIRTS | JOGGERS"
+        },
+        {
+          "key": "2581741",
+          "label": "SHORTS | BERMUDAS"
+        },
+        {
+          "key": "2581575",
+          "label": "SKIRTS"
+        },
+        {
+          "key": "2419285",
+          "label": "SHOES"
+        },
+        {
+          "key": "2419364",
+          "label": "BAGS"
+        },
+        {
+          "key": "2636244",
+          "label": "ACCESSORIES | PERFUMES"
+        }
+      ]
+    },
+    {
+      "id": "man",
+      "label": "Man",
+      "categories": [
+        {
+          "key": "2636796",
+          "label": "JACKETS | COATS"
+        },
+        {
+          "key": "2416830",
+          "label": "SWEATERS | CARDIGANS"
+        },
+        {
+          "key": "2415660",
+          "label": "TROUSERS"
+        },
+        {
+          "key": "2415695",
+          "label": "JEANS"
+        },
+        {
+          "key": "2416797",
+          "label": "HOODIES | SWEATSHIRTS"
+        },
+        {
+          "key": "2415560",
+          "label": "SHIRTS"
+        },
+        {
+          "key": "2636753",
+          "label": "SUMMER SHIRTS"
+        },
+        {
+          "key": "2415607",
+          "label": "T-SHIRTS"
+        },
+        {
+          "key": "2583093",
+          "label": "OVERSHIRTS | BLAZERS"
+        },
+        {
+          "key": "2415528",
+          "label": "LEATHER"
+        },
+        {
+          "key": "2415614",
+          "label": "POLO SHIRTS"
+        },
+        {
+          "key": "2415749",
+          "label": "SUITS"
+        },
+        {
+          "key": "2415527",
+          "label": "LINEN"
+        },
+        {
+          "key": "2415722",
+          "label": "SHORTS | JORTS"
+        },
+        {
+          "key": "2300989",
+          "label": "SHOES"
+        },
+        {
+          "key": "2301045",
+          "label": "BAGS | BACKPACKS"
+        },
+        {
+          "key": "2584566",
+          "label": "ACCESSORIES | PERFUMES"
+        },
+        {
+          "key": "2416931",
+          "label": "ZARA ORIGINS"
+        },
+        {
+          "key": "2416975",
+          "label": "ZARA ATHLETICZ"
+        },
+        {
+          "key": "2446345",
+          "label": "LAST CHANCE"
+        }
+      ]
+    },
+    {
+      "id": "kids",
+      "label": "Kids",
+      "categories": [
+        {
+          "key": "2439320",
+          "label": "GIRL 6 - 14 YEARS"
+        },
+        {
+          "key": "2440311",
+          "label": "BOY 6 - 14 YEARS"
+        },
+        {
+          "key": "2439311",
+          "label": "GIRL 1½ - 6 YEARS"
+        },
+        {
+          "key": "2848003",
+          "label": "BOY 1½ - 6 YEARS"
+        },
+        {
+          "key": "2439819",
+          "label": "BABY 0 - 18 MONTHS"
+        },
+        {
+          "key": "2422306",
+          "label": "ACCESSORIES | SHOES | 0 - 14 YEARS"
+        }
+      ]
+    }
+  ]
+}

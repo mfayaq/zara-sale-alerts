@@ -6,6 +6,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const config = require('../config.json');
+const { parseFilter } = require('./filter');
 
 const BASE = 'https://www.zara.com';
 const MARKET = `/${String(config.marketPath || 'in/en').replace(/^\/+|\/+$/g, '')}`;
@@ -109,6 +110,15 @@ function findSaleNode(root) {
   // The menu carries more than one "SALE" entry; the real one has categories under it.
   candidates.sort((a, b) => (b.subcategories || []).length - (a.subcategories || []).length);
   return candidates[0] || null;
+}
+
+// Everything the tree says about one section, resolved once per run so a filter
+// can be checked and a category list can be published without extra requests.
+function planSection(section, tree) {
+  const root = findSection(section.treeName || section.id.toUpperCase(), tree);
+  const saleNode = root ? findSaleNode(root) : null;
+  const families = saleNode ? collectFamilies(saleNode, [], new Set()) : [];
+  return { section, root, saleNode, families };
 }
 
 // ---------- listing ----------
@@ -285,6 +295,22 @@ function prune(state, now) {
   return items;
 }
 
+// The category list the control bot shows, taken from the tree this run just read,
+// so it follows a season change instead of drifting from a hand-kept list.
+function categorySnapshot(plan) {
+  return {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    sections: plan
+      .filter((entry) => entry.saleNode)
+      .map((entry) => ({
+        id: entry.section.id,
+        label: entry.section.label || entry.section.id,
+        categories: entry.families.map((family) => ({ key: String(family.id), label: family.label })),
+      })),
+  };
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -293,6 +319,7 @@ async function main() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   const listOnly = process.argv.includes('--list-categories');
+  const filter = parseFilter(process.env.FILTER);
   if (!dryRun && !listOnly && (!token || !chatId)) throw new Error('Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID');
 
   const restock = String(process.env.RESTOCK_ALERTS ?? config.restockAlerts ?? false).toLowerCase() === 'true';
@@ -308,30 +335,42 @@ async function main() {
 
   const tree = await fetchTree();
   console.log(`canary tree=ok sections=${tree.map((n) => n.sectionName).join(',')}`);
+  const plan = (config.sections || []).map((section) => planSection(section, tree));
 
   if (listOnly) {
-    for (const section of config.sections || []) {
-      const root = findSection(section.treeName || section.id.toUpperCase(), tree);
-      const saleNode = findSaleNode(root);
-      const families = saleNode ? collectFamilies(saleNode, [], new Set()) : [];
+    for (const { section, saleNode, families } of plan) {
       console.log(`section=${section.id} sale=${saleNode ? `${saleNode.id}:${saleNode.key}` : 'none'} families=${families.length}`);
       for (const family of families) console.log(`  ${family.id}\t${family.key}\t${family.label}`);
     }
     return;
   }
 
+  if (filter) {
+    for (const id of filter.sectionIds()) {
+      if (!(config.sections || []).some((section) => section.id === id && section.enabled !== false)) {
+        throw new Error(`Unknown or disabled section in FILTER: ${id}`);
+      }
+    }
+    for (const { section, saleNode, families } of plan) {
+      if (!saleNode) continue;
+      const unknown = filter.unknownKeys(section.id, new Set(families.map((family) => String(family.id))));
+      if (unknown.length) console.warn(`filter_unknown_categories=${section.id}:${unknown.join('+')}`);
+    }
+    console.log(`filter=${filter.describe()}`);
+  }
+
   const only = process.env.SECTIONS ? process.env.SECTIONS.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) : null;
-  const sections = (config.sections || []).filter((s) => s.enabled !== false && (!only || only.includes(s.id)));
-  if (!sections.length) throw new Error(`No enabled sections${only ? ` matching ${only.join(',')}` : ''}`);
+  const sections = plan.filter(({ section }) => section.enabled !== false && (filter ? filter.hasSection(section.id) : !only || only.includes(section.id)));
+  if (!sections.length) {
+    throw new Error(`No enabled sections${filter ? ` matching FILTER ${filter.describe()}` : only ? ` matching ${only.join(',')}` : ''}`);
+  }
 
   const nowIso = new Date().toISOString();
   let totalProducts = 0;
   let totalAlerts = 0;
 
   let sectionsScanned = 0;
-  for (const section of sections) {
-    const root = findSection(section.treeName || section.id.toUpperCase(), tree);
-    const saleNode = findSaleNode(root);
+  for (const { section, root, saleNode, families: allFamilies } of sections) {
     if (!root) {
       console.warn(`section=${section.id} missing from the category tree, skipped`);
       continue;
@@ -341,7 +380,10 @@ async function main() {
       continue;
     }
     sectionsScanned += 1;
-    const families = collectFamilies(saleNode, [], new Set());
+    const families = filter ? allFamilies.filter((family) => filter.keeps(section.id, String(family.id))) : allFamilies;
+    // State items remember the family key, so a filtered run's restock check can stay
+    // inside the selected categories instead of alerting on the rest of the sale.
+    const selectedKeys = filter ? new Set(families.map((family) => family.key)) : null;
     const rawLimit = process.env.FIRST_RUN_LIMIT?.trim();
     let firstRunLimit;
     if (rawLimit) {
@@ -371,7 +413,8 @@ async function main() {
     products.length = 0;
     products.push(...unique.values());
     totalProducts += products.length;
-    console.log(`section=${section.id} families=${families.length} skipped=${skipped} products=${products.length}`);
+    const filterInfo = filter ? ` filtered_families=${families.map((family) => family.label).join('|')}` : '';
+    console.log(`section=${section.id} families=${families.length} skipped=${skipped} products=${products.length}${filterInfo}`);
 
     const updates = {};
     const candidates = [];
@@ -431,6 +474,7 @@ async function main() {
       const windowStart = Date.now() - (config.restockWindowDays ?? 7) * DAY;
       const tracked = Object.entries(state.items)
         .filter(([key, item]) => key.startsWith(`${section.id}:`) && item.lastAlertedAt && Date.parse(item.lastAlertedAt) >= windowStart && Array.isArray(item.sizesInStock))
+        .filter(([, item]) => !selectedKeys || selectedKeys.has(item.categoryKey))
         .filter(([key]) => !candidates.some((c) => c.key === key))
         .sort((a, b) => Date.parse(b[1].lastAlertedAt) - Date.parse(a[1].lastAlertedAt))
         .slice(0, config.maxRestockChecks ?? 300);
@@ -525,6 +569,11 @@ async function main() {
     await fs.mkdir(path.dirname(statePath), { recursive: true });
     await fs.writeFile(`${statePath}.tmp`, `${JSON.stringify(pruned, null, 2)}\n`);
     await fs.rename(`${statePath}.tmp`, statePath);
+    // Published next to seen.json so the Telegram control panel lists the same
+    // categories this run saw, without a second copy of the tree logic anywhere.
+    const categoriesPath = path.join(path.dirname(statePath), 'categories.json');
+    await fs.writeFile(`${categoriesPath}.tmp`, `${JSON.stringify(categorySnapshot(plan), null, 2)}\n`);
+    await fs.rename(`${categoriesPath}.tmp`, categoriesPath);
   }
   console.log(`result=ok products=${totalProducts} alerts=${totalAlerts} dry_run=${dryRun} force_resend=${forceResend}`);
 }

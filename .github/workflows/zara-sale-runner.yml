@@ -45,6 +45,7 @@ jobs:
       contents: write
     outputs:
       should_retry: ${{ steps.retry_guard.outputs.should_retry }}
+      scan_failed: ${{ steps.retry_guard.outputs.scan_failed }}
     steps:
       - uses: actions/checkout@v4
       - name: Checkout state branch
@@ -124,6 +125,11 @@ jobs:
           AUTO_RETRY: ${{ inputs.auto_retry }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
+          if [ "$SCAN_OUTCOME" = "failure" ]; then
+            echo 'scan_failed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'scan_failed=false' >> "$GITHUB_OUTPUT"
+          fi
           if [ "$SCAN_OUTCOME" = "failure" ] && [ "$TREE_BLOCKED" = "true" ] && [ "$AUTO_RETRY" != "true" ] && [ "$RUN_ATTEMPT" = "1" ]; then
             echo 'should_retry=true' >> "$GITHUB_OUTPUT"
             echo 'Fresh-run retry is eligible.'
@@ -131,8 +137,13 @@ jobs:
             echo 'should_retry=false' >> "$GITHUB_OUTPUT"
             echo 'Fresh-run retry is not eligible.'
           fi
-      - name: Preserve scan failure result
-        if: ${{ always() && steps.scan.outcome == 'failure' }}
+  preserve_scan_failure:
+    needs: [scan, retry_dispatch]
+    if: ${{ always() && needs.scan.outputs.scan_failed == 'true' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Preserve the original scan failure status
         run: exit 1
   retry_dispatch:
     needs: scan
@@ -151,29 +162,25 @@ jobs:
           SECTIONS: ${{ inputs.sections }}
           FILTER: ${{ inputs.filter }}
         run: |
-          node --input-type=module <<'NODE'
-          const inputs = {
-            dry_run: process.env.DRY_RUN || 'false',
-            force_resend: process.env.FORCE_RESEND || 'false',
-            first_run_limit: process.env.FIRST_RUN_LIMIT || '',
-            sections: process.env.SECTIONS || '',
-            filter: process.env.FILTER || '',
-            auto_retry: 'true',
-          };
-          const url = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/zara-sale-runner.yml/dispatches`;
-          const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-              Accept: 'application/vnd.github+json',
-              Authorization: `Bearer ${process.env.GH_TOKEN}`,
-              'Content-Type': 'application/json',
-              'X-GitHub-Api-Version': '2026-03-10',
-            },
-            body: JSON.stringify({ ref: process.env.RUN_REF, inputs }),
-          });
-          if (!response.ok) {
-            console.error(`workflow_dispatch failed with HTTP ${response.status}`);
-            process.exit(1);
-          }
-          console.log(`Dispatched one guarded retry for ${process.env.RUN_REF}.`);
-          NODE
+          set -euo pipefail
+          payload="$(jq -n \
+            --arg ref "$RUN_REF" \
+            --arg dry_run "${DRY_RUN:-false}" \
+            --arg force_resend "${FORCE_RESEND:-false}" \
+            --arg first_run_limit "${FIRST_RUN_LIMIT:-}" \
+            --arg sections "${SECTIONS:-}" \
+            --arg filter "${FILTER:-}" \
+            '{ref:$ref,inputs:{dry_run:$dry_run,force_resend:$force_resend,first_run_limit:$first_run_limit,sections:$sections,filter:$filter,auto_retry:"true"}}')"
+          url="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/zara-sale-runner.yml/dispatches"
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --request POST \
+            --header 'Accept: application/vnd.github+json' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header 'Content-Type: application/json' \
+            --header 'X-GitHub-Api-Version: 2026-03-10' \
+            --data "$payload" "$url")"
+          if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
+            echo "workflow_dispatch failed with HTTP $status" >&2
+            exit 1
+          fi
+          echo "Dispatched one guarded retry for $RUN_REF."

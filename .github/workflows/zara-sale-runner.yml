@@ -27,8 +27,13 @@ on:
         required: false
         type: string
         default: ''
+      auto_retry:
+        description: Internal guard for the one automatic retry. Leave false for normal runs.
+        required: false
+        type: boolean
+        default: false
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: zara-sale-runner
   cancel-in-progress: false
@@ -36,6 +41,11 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      should_retry: ${{ steps.retry_guard.outputs.should_retry }}
+      scan_failed: ${{ steps.retry_guard.outputs.scan_failed }}
     steps:
       - uses: actions/checkout@v4
       - name: Checkout state branch
@@ -68,6 +78,8 @@ jobs:
       - name: Validate state file
         run: mkdir -p .state && test -f .state/seen.json || printf '{"version":1,"items":{}}\n' > .state/seen.json
       - name: Run Zara scan
+        id: scan
+        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -75,7 +87,19 @@ jobs:
           FIRST_RUN_LIMIT: ${{ inputs.first_run_limit }}
           SECTIONS: ${{ inputs.sections }}
           FILTER: ${{ inputs.filter }}
-        run: node runner/src/run.js ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.force_resend && '--force-resend' || '' }}
+        run: |
+          set +e
+          scan_log="$(mktemp)"
+          node runner/src/run.js ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.force_resend && '--force-resend' || '' }} 2>&1 | tee "$scan_log"
+          scan_status=${PIPESTATUS[0]}
+          set -e
+          if grep -Fq 'ZARA BLOCKED on category tree' "$scan_log"; then
+            echo 'tree_blocked=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'tree_blocked=false' >> "$GITHUB_OUTPUT"
+          fi
+          rm -f "$scan_log"
+          exit "$scan_status"
       - name: Persist state branch
         if: ${{ always() && !inputs.dry_run }}
         env:
@@ -92,3 +116,71 @@ jobs:
             git commit -m "Update Zara alert state ($(date -u +%Y-%m-%dT%H:%MZ))"
             git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push "https://github.com/${GITHUB_REPOSITORY}.git" state
           fi
+      - name: Evaluate the one-retry guard
+        id: retry_guard
+        if: ${{ always() }}
+        env:
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+          TREE_BLOCKED: ${{ steps.scan.outputs.tree_blocked }}
+          AUTO_RETRY: ${{ inputs.auto_retry }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [ "$SCAN_OUTCOME" = "failure" ]; then
+            echo 'scan_failed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'scan_failed=false' >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$SCAN_OUTCOME" = "failure" ] && [ "$TREE_BLOCKED" = "true" ] && [ "$AUTO_RETRY" != "true" ] && [ "$RUN_ATTEMPT" = "1" ]; then
+            echo 'should_retry=true' >> "$GITHUB_OUTPUT"
+            echo 'Fresh-run retry is eligible.'
+          else
+            echo 'should_retry=false' >> "$GITHUB_OUTPUT"
+            echo 'Fresh-run retry is not eligible.'
+          fi
+  preserve_scan_failure:
+    needs: [scan, retry_dispatch]
+    if: ${{ always() && needs.scan.outputs.scan_failed == 'true' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Preserve the original scan failure status
+        run: exit 1
+  retry_dispatch:
+    needs: scan
+    if: ${{ always() && needs.scan.outputs.should_retry == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch one fresh-run retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_REF: ${{ github.ref_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          FORCE_RESEND: ${{ inputs.force_resend }}
+          FIRST_RUN_LIMIT: ${{ inputs.first_run_limit }}
+          SECTIONS: ${{ inputs.sections }}
+          FILTER: ${{ inputs.filter }}
+        run: |
+          set -euo pipefail
+          payload="$(jq -n \
+            --arg ref "$RUN_REF" \
+            --arg dry_run "${DRY_RUN:-false}" \
+            --arg force_resend "${FORCE_RESEND:-false}" \
+            --arg first_run_limit "${FIRST_RUN_LIMIT:-}" \
+            --arg sections "${SECTIONS:-}" \
+            --arg filter "${FILTER:-}" \
+            '{ref:$ref,inputs:{dry_run:$dry_run,force_resend:$force_resend,first_run_limit:$first_run_limit,sections:$sections,filter:$filter,auto_retry:"true"}}')"
+          url="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/zara-sale-runner.yml/dispatches"
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --request POST \
+            --header 'Accept: application/vnd.github+json' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header 'Content-Type: application/json' \
+            --header 'X-GitHub-Api-Version: 2026-03-10' \
+            --data "$payload" "$url")"
+          if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
+            echo "workflow_dispatch failed with HTTP $status" >&2
+            exit 1
+          fi
+          echo "Dispatched one guarded retry for $RUN_REF."

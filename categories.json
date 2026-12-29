@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T22:32:58.997Z",
+  "generatedAt": "2026-12-29T00:33:25.427Z",
   "sections": [
     {
       "id": "woman",
@@ -77,27 +77,31 @@
       "label": "Man",
       "categories": [
         {
-          "key": "2636796",
+          "key": "2539419",
+          "label": "NEW ITEMS ADDED"
+        },
+        {
+          "key": "2635796",
           "label": "JACKETS | COATS"
         },
         {
-          "key": "2416830",
+          "key": "2636784",
           "label": "SWEATERS | CARDIGANS"
         },
         {
-          "key": "2415660",
+          "key": "2635782",
           "label": "TROUSERS"
         },
         {
-          "key": "2415695",
+          "key": "2636267",
           "label": "JEANS"
         },
         {
-          "key": "2416797",
+          "key": "2637270",
           "label": "HOODIES | SWEATSHIRTS"
         },
         {
-          "key": "2415560",
+          "key": "2636268",
           "label": "SHIRTS"
         },
         {
@@ -105,7 +109,7 @@
           "label": "SUMMER SHIRTS"
         },
         {
-          "key": "2415607",
+          "key": "2636785",
           "label": "T-SHIRTS"
         },
         {
@@ -117,7 +121,7 @@
           "label": "LEATHER"
         },
         {
-          "key": "2415614",
+          "key": "2636786",
           "label": "POLO SHIRTS"
         },
         {
@@ -125,7 +129,7 @@
           "label": "SUITS"
         },
         {
-          "key": "2415527",
+          "key": "2721447",
           "label": "LINEN"
         },
         {

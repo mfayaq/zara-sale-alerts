@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T08:34:32.510Z",
+  "generatedAt": "2026-12-30T14:35:21.825Z",
   "sections": [
     {
       "id": "woman",
@@ -27,16 +27,12 @@
           "label": "JEANS"
         },
         {
-          "key": "2580351",
-          "label": "TOPS | BODIES"
-        },
-        {
           "key": "2580457",
           "label": "T-SHIRTS"
         },
         {
-          "key": "2580407",
-          "label": "SHIRTS"
+          "key": "2106307",
+          "label": "SHIRTS | TOPS"
         },
         {
           "key": "2580270",
@@ -47,12 +43,8 @@
           "label": "SWEATSHIRTS | JOGGERS"
         },
         {
-          "key": "2581741",
-          "label": "SHORTS | BERMUDAS"
-        },
-        {
-          "key": "2581575",
-          "label": "SKIRTS"
+          "key": "2636729",
+          "label": "SKIRTS | SHORTS"
         },
         {
           "key": "2419285",

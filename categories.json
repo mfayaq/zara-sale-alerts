@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T14:36:01.154Z",
+  "generatedAt": "2026-12-31T16:34:47.535Z",
   "sections": [
     {
       "id": "woman",
@@ -39,12 +39,12 @@
           "label": "DRESSES | JUMPSUITS"
         },
         {
-          "key": "2581747",
-          "label": "SWEATSHIRTS | JOGGERS"
-        },
-        {
           "key": "2636729",
           "label": "SKIRTS | SHORTS"
+        },
+        {
+          "key": "2581747",
+          "label": "SWEATSHIRTS | JOGGERS"
         },
         {
           "key": "2419285",

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T22:35:05.770Z",
+  "generatedAt": "2027-01-01T00:34:46.492Z",
   "sections": [
     {
       "id": "woman",
@@ -8,7 +8,7 @@
       "categories": [
         {
           "key": "2850498",
-          "label": "COATS | PUFFERS"
+          "label": "OUTERWEAR"
         },
         {
           "key": "2850000",
@@ -64,10 +64,6 @@
       "id": "man",
       "label": "Man",
       "categories": [
-        {
-          "key": "2539419",
-          "label": "NEW ITEMS ADDED"
-        },
         {
           "key": "2635796",
           "label": "JACKETS | COATS"
